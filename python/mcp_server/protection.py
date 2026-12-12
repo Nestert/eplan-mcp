@@ -64,13 +64,18 @@ def _path(value):
 
 
 def _local():
-    return Path(os.getenv("LOCALAPPDATA") or Path.home()) / "eplan-mcp"
+    # Packaged clients and Task Scheduler may see different AppData overlays.
+    return Path.home() / ".eplan-mcp"
+
+
+def protection_directory():
+    folder = Path(os.getenv("EPLAN_MCP_PROTECTION_DIR") or _local() / "protection")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def _file(p):
-    folder = Path(os.getenv("EPLAN_MCP_PROTECTION_DIR") or _local() / "protection")
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder / (hashlib.sha256(os.path.normcase(str(p)).encode()).hexdigest() + ".json")
+    return protection_directory() / (hashlib.sha256(os.path.normcase(str(p)).encode()).hexdigest() + ".json")
 
 
 def _roots(p):

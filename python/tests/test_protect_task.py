@@ -76,8 +76,10 @@ class LocalMcp:
 
 @pytest.fixture
 def log(tmp_path, monkeypatch):
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    return tmp_path / "eplan-mcp/protection/scheduler.jsonl"
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("EPLAN_MCP_PROTECTION_DIR", raising=False)
+    return tmp_path / ".eplan-mcp/protection/scheduler.jsonl"
 
 
 def test_no_eplan_does_not_start_server(log, monkeypatch):
@@ -193,3 +195,24 @@ raise SystemExit(task.main(["--run"]))
                            "-c", code, str(server)], cwd=task.ROOT, timeout=40)
     assert proc.returncode == 0
     assert json.loads(log.read_text(encoding="utf-8"))["state"] == "no_projects"
+
+
+def test_packaged_and_native_clients_share_protection(log, tmp_path, monkeypatch):
+    import protection
+    for subfolder in ("packaged", "native"):
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / subfolder))
+        task.log("probe")
+        assert protection._file(tmp_path / "test.elk").parent == log.parent
+    assert len(log.read_text().splitlines()) == 2
+
+
+def test_busy_deferred_without_requesting_project_backup(log):
+    class Busy(LocalMcp):
+        async def call_tool(self, name, args):
+            if name == "eplan_tools_call":
+                assert args["name"] == "live_open_projects"
+                return SimpleNamespace(isError=False, content=[
+                    SimpleNamespace(text='{"success":false,"errorType":"EplanBusy","sent":false}')])
+            return await super().call_tool(name, args)
+    assert asyncio.run(task.protect(Busy([FIRST]), {73})) == 0
+    assert json.loads(log.read_text())["state"] == "deferred"

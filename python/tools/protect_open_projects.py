@@ -79,8 +79,11 @@ def local_pids():
 
 
 def log(state, **fields):
-    directory = Path(os.environ["LOCALAPPDATA"]) / "eplan-mcp/protection"
-    directory.mkdir(parents=True, exist_ok=True)
+    modules = str(ROOT / "python/mcp_server")
+    if modules not in sys.path:
+        sys.path.insert(0, modules)
+    from protection import protection_directory
+    directory = protection_directory()
     record = dict(time=datetime.now(timezone.utc).isoformat(timespec="seconds"), state=state, **fields)
     with (directory / "scheduler.jsonl").open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -136,6 +139,9 @@ async def protect(session, pids):
         if not isinstance(projects, list) or len(projects) != opened.get("count"):
             raise ValueError("incomplete project list")
     except Exception as exc:
+        if failure_code(exc) == "EplanBusy":
+            log("deferred", stage=stage, error="EplanBusy")
+            return 0
         log("failed", stage=stage, error=failure_code(exc))
         return 1
 
