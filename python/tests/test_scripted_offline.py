@@ -331,6 +331,9 @@ def test_genuine_timeout_says_no_compile_error(fake_eplan, monkeypatch):
     assert result["message"] == "Timeout waiting for script results"
     assert result["errorType"] == "McpScriptNoResult"
     assert "no compile error" in result["error"]
+    assert "did NOT run" not in result["error"]
+    assert result["outcome"] == "unknown" and result["retry_safe"] is False
+    assert result["pendingResult"].endswith(".json")
     assert "compile_errors" not in result
 
 
@@ -372,11 +375,11 @@ def test_cs0105_noise_does_not_crowd_out_the_real_error(fake_eplan, monkeypatch)
         return {
             "success": True,
             "messages": [
-                {"text": "Compile errors in script C:\gen\\" + name + " :"},
+                {"text": "Compile errors in script C:\\gen\\" + name + " :"},
                 {"text": "CS0105 (Row:1, Column:7): The using directive for 'System' appeared previously"},
                 {"text": "CS0105 (Row:4, Column:7): The using directive for 'Eplan.EplApi.Scripting' appeared previously"},
                 {"text": "CS1525 (Row:12, Column:20): Invalid expression term '.'"},
-                {"text": "The script C:\gen\\" + name + " cannot be compiled."},
+                {"text": "The script C:\\gen\\" + name + " cannot be compiled."},
             ],
         }
 
@@ -396,9 +399,9 @@ def test_summary_falls_back_when_every_line_is_cs0105(fake_eplan, monkeypatch):
         return {
             "success": True,
             "messages": [
-                {"text": "Compile errors in script C:\gen\\" + name + " :"},
+                {"text": "Compile errors in script C:\\gen\\" + name + " :"},
                 {"text": "CS0105 (Row:1, Column:7): The using directive for 'System' appeared previously"},
-                {"text": "The script C:\gen\\" + name + " cannot be compiled."},
+                {"text": "The script C:\\gen\\" + name + " cannot be compiled."},
             ],
         }
 

@@ -183,7 +183,7 @@ def _publish(app, tool_name, func, source=None, table=None):
 def eplan_status() -> str:
     """Get the current EPLAN connection status."""
     manager = get_manager()
-    return json.dumps(manager.get_status(), indent=2)
+    return json.dumps(dict(manager.get_status(), target_project=eplan_actions.target.get()), indent=2)
 
 
 def eplan_versions() -> str:

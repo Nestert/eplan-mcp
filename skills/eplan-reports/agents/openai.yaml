@@ -1,0 +1,4 @@
+interface:
+  display_name: "EPLAN · Отчёты и виды"
+  short_description: "СП, клеммные планы, ведомости и виды модели EPLAN"
+  default_prompt: "Используй $eplan-reports, чтобы проверить источники и обновить отчёты EPLAN без дублирования."

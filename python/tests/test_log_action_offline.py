@@ -170,7 +170,8 @@ def test_logged_keys_cover_the_diagnostic_result_contract():
                 "eplanMessagesUnbounded", "eplanMessagesFromContextOnly",
                 "errorFrom", "eplan_state", "not_responding_s",
                 # calls that did not complete (EplanBlockedByDialog & co.)
-                "timed_out", "in_flight_action"}
+                "timed_out", "in_flight_action", "sent", "pid", "outcome", "retry_safe",
+                "pendingScript", "pendingResult"}
     assert set(LOGGED_RESULT_KEYS) == expected, (
         "LOGGED_RESULT_KEYS changed to %r. If a diagnostic field was added to "
         "the action result, this is the right place to notice - update the "
@@ -203,3 +204,9 @@ def test_entries_append_rather_than_truncate(manager, tmp_path, monkeypatch):
     manager._log_action("first", {"success": True}, 0.0)
     manager._log_action("second", {"success": True}, 0.0)
     assert [e["action"] for e in _read_entries(str(tmp_path))] == ["first", "second"]
+
+def test_negative_delivery_flags_are_preserved(manager, tmp_path, monkeypatch):
+    monkeypatch.setenv("EPLAN_MCP_LOG_DIR", str(tmp_path))
+    manager._log_action("test", {"success": False, "sent": False, "retry_safe": False}, 0.0)
+    entry = _read_entries(str(tmp_path))[0]
+    assert entry["sent"] is False and entry["retry_safe"] is False

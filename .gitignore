@@ -70,3 +70,22 @@ python/mcp_server/scripts/ops/
 # must never be committed. Publish findings through an issue instead.
 ISSUE_*_PLAN.md
 **/ISSUE_*_PLAN.md
+
+# Local engineering data and profile-specific configuration
+*.elk
+*.edb/
+*.alk
+*.adb/
+*.ema
+*.ems
+*.emp
+*.zw1
+*.zw5
+*.stp
+*.step
+*.pfx
+*.key
+*.pem
+skills/eplan/scripts/server-root.txt
+/outputs/
+/work/

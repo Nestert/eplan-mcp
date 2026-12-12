@@ -21,6 +21,21 @@ from connection.runner import RunnerMixin, call_with_timeout
 from connection.shaping import ShapingMixin
 
 
+def _interface_pid(host, port):
+    """Recognise an explicit local NIC by exact listener address, port and image."""
+    try:
+        from process_control import tcp_listeners
+        owners = {pid for ip, number, pid in tcp_listeners()
+                  if number == int(port) and ip == host and ip not in ("0.0.0.0", "::")}
+        if len(owners) == 1:
+            owner = owners.pop()
+            if pid_alive(owner) is True:
+                return owner
+    except (OSError, AttributeError, ValueError):
+        pass
+    return None
+
+
 class EPLANConnectionManager(ClrBootstrapMixin, RunnerMixin, DialogMixin,
                              ScaffoldMixin, ShapingMixin, LogMixin):
     """Manages the connection to EPLAN via Remote Client API."""
@@ -174,12 +189,16 @@ class EPLANConnectionManager(ClrBootstrapMixin, RunnerMixin, DialogMixin,
                                     self.server_version = eplan_version(self.pid)
                             except Exception:
                                 pass
+                        else:
+                            self.pid = _interface_pid(host, candidate)
+                        self.last_error = ""
                         keep = True
                         logger.info(f"Connected to EPLAN at {host}:{candidate}")
                         return {
                             "success": True,
                             "message": f"Connected to EPLAN at {host}:{candidate}",
                             "host": host,
+                            "pid": self.pid,
                             "port": candidate
                         }
                 except Exception as exc:
@@ -320,7 +339,10 @@ class EPLANConnectionManager(ClrBootstrapMixin, RunnerMixin, DialogMixin,
             "target_version": self.target_version,
             "server_version": self.server_version if self.connected else None,
             "host": self.host if self.connected else None,
-            "is_local": (self.host in self.LOCAL_HOSTS) if self.connected else None,
+            "is_local": (self.host in self.LOCAL_HOSTS or bool(self.pid)) if self.connected else None,
             "port": self.port if self.connected else None,
+            "pid": self.pid if self.connected else None,
+            "in_flight_action": self._inflight,
+            "in_flight_seconds": round(time.monotonic() - self._inflight_since, 2) if self._inflight else 0,
             "last_error": self.last_error
         }

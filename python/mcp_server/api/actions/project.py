@@ -60,7 +60,8 @@ def open_project(project_path: str, open_mode: str = None) -> dict:
 
     If the project already has focus, nothing is sent to EPLAN. After an open
     the focused project is re-read: "verified" is True only when it is the
-    requested one, and success is False when EPLAN opened something else.
+    requested one. A pinned standard project can open in the background.
+    Then open_verified is True, verified is False. Use only path-aware tools.
     """
     if open_mode:
         mode = next((m for m in _OPEN_MODES if m.lower() == open_mode.lower()), None)
@@ -124,6 +125,22 @@ def open_project(project_path: str, open_mode: str = None) -> dict:
     if check_path:
         result["verified"] = _same_path(focused, project_path)
         if not result["verified"]:
+            # ProjectOpen can leave another document focused. Only an exact
+            # path in OpenProjects confirms a background open. Never silently
+            # retarget the session or infer a read-only/exclusive open mode.
+            if not _is_typed_failure(cur) and project_path.lower().endswith(".elk"):
+                from . import project_live, target
+                opened = project_live.live_open_projects()
+                if opened.get("success") and any(_same_path(p, project_path) for p in opened["projects"]):
+                    pinned = _same_path(target.get(), project_path)
+                    safe = pinned and open_mode in (None, "Standard")
+                    result.update(open_verified=True, success=safe,
+                                  note="Project open in background. GUI focus did not follow it.",
+                                  next_step="Use live_set_target_project and only tools supporting the full path. "
+                                            "Do not run focus-dependent commands.")
+                    if not safe:
+                        result["error"] = "Focus or requested mode unverified. Check target before editing."
+                    return result
             shown = focused or ("unknown (focus could not be read: " + _read_error(cur) + ")"
                                 if not cur.get("success") else "none")
             result.update(

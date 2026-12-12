@@ -558,9 +558,12 @@ _HELPERS = '''
             lsType = FindType("Eplan.EplApi.DataModel.LockingStep");
             lockStep = Activator.CreateInstance(lsType);
 
-            // The target project (live_set_target_project), or the current one.
+'''
+
+_PROJECT_LOOKUP = '''            // The target project (live_set_target_project), or the current one.
             object project = ResolveProject("{{TARGET_PROJECT}}");
-            // A project that is not the GUI's current one is not write-locked
+'''
+_PROJECT_LOCK = '''            // A project that is not the GUI's current one is not write-locked
             // by the LockingStep alone (Function.Create on one of its pages
             // throws LockingException); LockObject takes the lock explicitly.
             if ("{{TARGET_PROJECT}}".Length > 0)
@@ -569,7 +572,9 @@ _HELPERS = '''
                 if (lockObj != null) { try { lockObj.Invoke(project, null); } catch { } }
             }
 
-            results["project"] = PropText(project, "ProjectName");
+'''
+_PROJECT_RESULTS = '''            results["project"] = PropText(project, "ProjectName");
+            results["project_path"] = PropText(project, "ProjectLinkFilePath");
 
 '''
 
@@ -653,7 +658,7 @@ _PROJECT_HELPER = '''
 '''
 
 
-def _script(class_name, body, extra_helpers=""):
+def _script(class_name, body, extra_helpers="", *, project_path=None, lock_project=True, require_project=True):
     """
     Wrap a reflection body in the standard script scaffold.
 
@@ -688,7 +693,10 @@ def _script(class_name, body, extra_helpers=""):
     helpers = helpers.replace(
         _START_MARKER, _PROJECT_HELPER.strip("\n") + "\n\n" + _START_MARKER, 1
     )
-    helpers = helpers.replace("{{TARGET_PROJECT}}", cs_escape(target.get()))
+    if require_project:
+        helpers += _PROJECT_LOOKUP + (_PROJECT_LOCK if lock_project else "") + _PROJECT_RESULTS
+    wanted = target.get() if project_path is None else project_path
+    helpers = helpers.replace("{{TARGET_PROJECT}}", cs_escape(wanted))
     return _HEADER + class_name + helpers + body + _FOOTER
 
 

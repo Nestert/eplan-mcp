@@ -1,6 +1,7 @@
 """Running one EPLAN call with a deadline and a blocking-dialog fail-fast."""
 
 import os
+from contextlib import contextmanager
 import time
 
 from connection.dialogs import _button_texts
@@ -109,6 +110,33 @@ def call_with_timeout(func, timeout_seconds, *args, abort_check=None, check_ever
         hit = abort_check()
         if hit:
             return hit, True, None
+
+
+@contextmanager
+def action_slot(pid):
+    """One in-flight ExecuteAction per local EPLAN process across MCP sessions.
+
+    A named kernel object exists until its last handle closes. Keep it on the
+    worker, including after a caller times out. Never queue a second write.
+    """
+    if not pid or os.name != "nt":
+        yield True
+        return
+    import ctypes
+    from ctypes import wintypes
+    api = ctypes.WinDLL("kernel32", use_last_error=True)
+    api.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    api.CreateMutexW.restype = wintypes.HANDLE
+    api.CloseHandle.argtypes = [wintypes.HANDLE]
+    ctypes.set_last_error(0)
+    handle = api.CreateMutexW(None, False, "Local\\EplanMcp-ExecuteAction-%d" % pid)
+    error = ctypes.get_last_error()
+    if not handle:
+        raise ctypes.WinError(error)
+    try:
+        yield error != 183  # ERROR_ALREADY_EXISTS
+    finally:
+        api.CloseHandle(handle)
 
 
 class RunnerMixin:
@@ -241,9 +269,17 @@ class RunnerMixin:
             state["prev"] = bool(found)
             return hit
 
+        local_pid = self.pid
         def run():
             try:
-                client.ExecuteAction(action)
+                with action_slot(local_pid) as acquired:
+                    if not acquired:
+                        failure = self._typed_failure(
+                            "EplanBusy", action,
+                            f"Another MCP session is using EPLAN PID {local_pid}. This call was not sent.",
+                            "Wait for the other session, then re-read the target before sending a write.")
+                        return dict(failure, sent=False, pid=local_pid)
+                    client.ExecuteAction(action)
             finally:
                 # A call leaked past a reconnect must not clear the marker
                 # of a call made on the new client.
@@ -251,11 +287,14 @@ class RunnerMixin:
                     self._inflight = None
 
         self._inflight, self._inflight_since = label, time.monotonic()
-        # A caller's own longer budget (e.g. a script's timeout_seconds) wins
-        # over the default; it never shortens it.
-        limit = max(action_timeout_s(), timeout or 0)
+        # Generated scripts promise a specific timeout. Ordinary actions (e.g.
+        # slow exports) retain the historical minimum action budget.
+        script = action.lower().startswith("executescript ") and label != action
+        limit = timeout if script and timeout and timeout > 0 else max(action_timeout_s(), timeout or 0)
         dialogs, timed_out, error = call_with_timeout(
             run, limit, abort_check=dialog_check, check_every=DIALOG_CHECK_S)
+        if not timed_out and isinstance(dialogs, dict):
+            return dialogs
         # With failfast off a dialog never aborts, but one still up at the
         # deadline is why the call did not finish.
         if timed_out and not dialogs:

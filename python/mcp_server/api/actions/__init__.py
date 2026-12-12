@@ -160,6 +160,26 @@ from .scripts import (
     execute_script,
 )
 
+from .parts_card import parts_db_card, parts_db_save
+from .production3d import (
+    live_3d_connect_ports,
+    live_3d_add_segment,
+    live_3d_network,
+    live_3d_route_wires,
+    live_3d_place_part,
+    live_3d_import_step,
+    live_3d_save_macro,
+)
+from .engineering import (
+    live_3d_spaces,
+    live_3d_placements,
+    live_3d_views,
+    live_3d_routes,
+    live_wire_audit,
+    live_wire_mark,
+    live_3d_move,
+)
+
 # E3D / 3D layout spaces
 from .e3d import (
     create_installation_space,
@@ -397,6 +417,7 @@ from .cables_live import (
 )
 
 from .project_live import (
+    live_open_projects,
     live_project_templates,
     live_create_project,
 )
@@ -523,6 +544,22 @@ from ._base import (
 
 
 __all__ = [
+    'live_3d_spaces',
+    'live_3d_placements',
+    'live_3d_views',
+    'live_3d_routes',
+    'live_wire_audit',
+    'live_wire_mark',
+    'live_3d_move',
+    'parts_db_card',
+    'parts_db_save',
+    'live_3d_connect_ports',
+    'live_3d_add_segment',
+    'live_3d_network',
+    'live_3d_route_wires',
+    'live_3d_place_part',
+    'live_3d_import_step',
+    'live_3d_save_macro',
     # Project
     'open_project', 'close_project', 'project_management', 'upgrade_projects',
     'compress_project', 'synchronize_project', 'get_current_project',
@@ -642,7 +679,7 @@ __all__ = [
     'live_panel_captions', 'live_set_panel_captions',
     'live_terminal_strips', 'live_set_terminal_strip_definition',
     'live_cables', 'live_place_cable_definition', 'live_assign_cable_connections',
-    'live_project_templates', 'live_create_project',
+    'live_open_projects', 'live_project_templates', 'live_create_project',
     'live_query_functions', 'live_query_pages', 'live_plc_io_list', 'live_set_function_text',
     'live_set_connection_designations', 'live_read_check_messages',
     'live_objects_read', 'live_objects_edit',

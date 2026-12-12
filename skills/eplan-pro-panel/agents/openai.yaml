@@ -1,0 +1,4 @@
+interface:
+  display_name: "EPLAN · Pro Panel"
+  short_description: "Изделия, STEP, шкаф, связь Э3 с 3D и трассировка"
+  default_prompt: "Используй $eplan-pro-panel, чтобы сопоставить устройства Э3 с размещениями и проверить трассы в шкафу EPLAN."

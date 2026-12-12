@@ -1,0 +1,9 @@
+{
+  "functions": [
+    {"tag": "+LAB-Q1", "type": "Function"},
+    {"tag": "+LAB-X1:1", "type": "Terminal"}
+  ],
+  "connections": [
+    {"a": ["+LAB-Q1", "2"], "b": ["+LAB-X1:1", "1"], "mark": "W1"}
+  ]
+}

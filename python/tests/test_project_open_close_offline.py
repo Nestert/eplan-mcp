@@ -426,3 +426,18 @@ def test_restart_notes_nothing_to_reopen(eplan, monkeypatch):
     assert result["success"] is True
     assert "nothing to reopen" in result["steps"]["reopen"]["note"]
     assert eplan.sent("XPrjActionProjectClose") == []
+
+
+def test_open_in_background_distinguishes_open_and_focus(eplan, elk, tmp_path, monkeypatch):
+    from api.actions import project_live, target
+    eplan.opens_to = str(tmp_path / "Other.elk")
+    monkeypatch.setattr(target, "_target", elk)
+    monkeypatch.setattr(project_live, "live_open_projects", lambda: {"success": True, "projects": [elk, eplan.opens_to]})
+    r = project.open_project(elk)
+    assert r["success"] and r["open_verified"] and not r["verified"]
+    assert r["focused_project"] == eplan.opens_to
+    monkeypatch.setattr(target, "_target", eplan.opens_to)
+    r = project.open_project(elk)
+    assert not r["success"] and r["open_verified"]
+    assert "live_set_target_project" in r["next_step"]
+    assert target.get() == eplan.opens_to

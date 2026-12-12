@@ -11,379 +11,113 @@ were proven interactively (see the eplan-scripting skill reference
 - insert_3d_macro: headless Insert3D.WindowMacro (fileName overload)
 """
 
-import uuid
-
-from ._base import cs_escape
 from ._base import _get_connected_manager, _build_action
 from .scripted import _execute_script
+from .live import _script
+from .schematic import _cls
+from .engineering import _path, _text
 
 
-def create_installation_space(space_name: str) -> dict:
-    """
-    Create a 3D installation (layout) space in the current project, headless.
+def _space_script(name, body, space_name, project_path):
+    if not isinstance(space_name, str) or not space_name.strip() or any(c in space_name for c in '"\r\n'):
+        return {"success": False, "error": "Expected a nonempty single-line space name without quotes."}
+    try:
+        path = _path(project_path)
+        literal = _text(space_name)
+    except ValueError as exc:
+        return {"success": False, "error": str(exc)}
+    prelude = """
+            if (!String.Equals(PropText(project, "ProjectLinkFilePath"), %s, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Project path mismatch");
+            string wanted = %s;
+            results["project"] = PropText(project, "ProjectFullName");
+            PropertyInfo spaces = RequireReadable(project.GetType(), "InstallationSpaces");
+            object space = null;
+            List<string> names = new List<string>();
+            foreach (object item in (IEnumerable)spaces.GetValue(project, null))
+            {
+                string visible = PropText(item, "VisibleName");
+                names.Add(visible);
+                if (visible != wanted && PropText(item, "Name") != wanted) continue;
+                if (space != null) throw new Exception("Ambiguous installation space: " + wanted);
+                space = item;
+            }
+            results["existing"] = names;
+            results["existsAlready"] = space != null;
+""" % (_text(path), literal)
+    return _execute_script(_script(_cls(name), prelude + body, project_path=path))
 
-    Runs InstallationSpace.Create(project, name) inside a LockingStep via
-    runtime reflection, so no EPLAN dialog is shown. If a space with the same
-    VisibleName already exists it is left untouched.
+
+def create_installation_space(space_name: str, project_path: str = None) -> dict:
+    """Create one installation space in the specified or pinned project, checking for duplicates.
 
     Args:
-        space_name: VisibleName for the new space.
-
-    Returns:
-        dict with created flag, createdName and existing space list.
+        project_path: Absolute .elk path, required unless live_set_target_project is pinned.
+        space_name: Full or visible name of the installation space.
     """
-    if not space_name:
-        return {"success": False, "error": "space_name is required"}
-    if '"' in space_name or "\r" in space_name or "\n" in space_name:
-        return {"success": False, "error": "space_name must be a single line without double quotes"}
-
-    body = r"""
-using System;
-using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Collections.Generic;
-using Eplan.EplApi.ApplicationFramework;
-using Eplan.EplApi.Base;
-using Eplan.EplApi.Scripting;
-
-public class CreateSpace_%EXECID%
-{
-    // Resolve an EPLAN type from the assemblies already loaded in the process.
-    //
-    // NOT Assembly.Load("Eplan.EplApi.DataModelu"): on 2027 that name belongs to
-    // the mixed-mode NATIVE twin and throws BadImageFormatException (0x8007000B,
-    // "attempt to load a program with an incorrect format"), which killed every
-    // tool in this module on its first statement. The managed object model was
-    // renamed between releases:
-    //
-    //     EPLAN 2025 (.NET Framework)  Eplan.EplApi.DataModelu  / ...HEServicesu
-    //     EPLAN 2027 (.NET 8/coreclr)  Eplan.EplApi.DataModelNetu / ...HEServicesNetu
-    //
-    // EPLAN already has the managed assembly loaded either way, so scanning the
-    // loaded set is both version-proof and cheaper than a load. Same approach as
-    // live.py's FindType, which is where this was proven first.
-    private static Assembly[] _asms;
-    private static Type FindType(string fullName)
-    {
-        if (_asms == null) _asms = AppDomain.CurrentDomain.GetAssemblies();
-        foreach (Assembly a in _asms)
-        {
-            try { Type t = a.GetType(fullName); if (t != null) return t; } catch { }
-        }
-        // Not loaded yet: try the managed names, newest scheme first. The
-        // un-suffixed names are deliberately absent - loading them throws.
-        foreach (string c in new string[] {
-            "Eplan.EplApi.DataModelNetu", "Eplan.EplApi.HEServicesNetu" })
-        {
-            try
+    return _space_script("CreateSpace", """
+            results["created"] = false;
+            if (space == null)
             {
-                Assembly a = Assembly.Load(c);
-                if (a == null) continue;
-                Type t = a.GetType(fullName);
-                if (t != null) { _asms = AppDomain.CurrentDomain.GetAssemblies(); return t; }
+                Type st = FindType("Eplan.EplApi.DataModel.E3D.InstallationSpace");
+                string[] signature = new string[] { "Project", "String" };
+                MethodInfo create = MethodByShape(st, "Create", signature, true);
+                if (create == null) create = RequireMethod(st, "Create", signature, false);
+                object instance = create.IsStatic ? null : Activator.CreateInstance(st);
+                object made = Call(create, instance, new object[] { project, wanted }) ?? instance;
+                string id = PropText(made, "ObjectIdentifier");
+                if (!String.IsNullOrEmpty(id))
+                    foreach (object item in (IEnumerable)spaces.GetValue(project, null))
+                        if (PropText(item, "ObjectIdentifier") == id) space = item;
+                if (space == null) throw new Exception("Cannot verify created installation space. Inspect before retry.");
+                results["created"] = true;
+                results["createdName"] = PropText(space, "VisibleName");
+                results["via"] = create.ToString();
             }
-            catch { }
-        }
-        throw new Exception("Could not resolve type " + fullName +
-            " in any loaded EPLAN assembly. On 2027 the managed object model is " +
-            "Eplan.EplApi.DataModelNetu, not Eplan.EplApi.DataModelu.");
-    }
-
-    private static List<string> Chain(Exception ex)
-    {
-        var c = new List<string>();
-        Exception cur = ex;
-        while (cur != null) { c.Add(cur.GetType().Name + ": " + cur.Message); cur = cur.InnerException; }
-        return c;
-    }
-
-    [Start]
-    public void Run()
-    {
-        var results = new Dictionary<string, object>();
-        try
-        {
-            var lsType = FindType("Eplan.EplApi.DataModel.LockingStep");
-            object lockStep = Activator.CreateInstance(lsType);
-            try
-            {
-                var ssType = FindType("Eplan.EplApi.HEServices.SelectionSet");
-                object ss = Activator.CreateInstance(ssType);
-                var getCur = ssType.GetMethod("GetCurrentProject", new Type[] { typeof(bool) });
-                object project = getCur.Invoke(ss, new object[] { false });
-                if (project == null)
-                {
-                    results["success"] = false;
-                    results["error"] = "no current project via SelectionSet (inside LockingStep)";
-                }
-                else
-                {
-                    results["project"] = (string)project.GetType().GetProperty("ProjectFullName").GetValue(project, null);
-
-                    var existing = new List<string>();
-                    var isProp = project.GetType().GetProperty("InstallationSpaces");
-                    if (isProp != null)
-                    {
-                        var spaces = (System.Collections.IEnumerable)isProp.GetValue(project, null);
-                        foreach (var s in spaces)
-                        {
-                            existing.Add((string)s.GetType().GetProperty("VisibleName").GetValue(s, null));
-                        }
-                    }
-                    results["existing"] = existing;
-                    results["existsAlready"] = existing.Contains("%NAME%");
-
-                    if (existing.Contains("%NAME%"))
-                    {
-                        results["created"] = false;
-                        results["note"] = "already exists";
-                    }
-                    else
-                    {
-                        var isType = FindType("Eplan.EplApi.DataModel.E3D.InstallationSpace");
-                        var staticCreate = isType.GetMethods(BindingFlags.Public | BindingFlags.Static)
-                            .FirstOrDefault(m => m.Name == "Create" && m.GetParameters().Length == 3);
-                        if (staticCreate != null)
-                        {
-                            try
-                            {
-                                object space = staticCreate.Invoke(null, new object[] { project, "%NAME%", null });
-                                results["created"] = true;
-                                results["createdName"] = (string)space.GetType().GetProperty("VisibleName").GetValue(space, null);
-                                results["via"] = "InstallationSpace.Create static";
-                            }
-                            catch (Exception ex)
-                            {
-                                results["created"] = false;
-                                results["createError"] = string.Join(" <- ", Chain(ex));
-                            }
-                        }
-                        else
-                        {
-                            results["created"] = false;
-                            results["createError"] = "no static Create(3) found";
-                        }
-                    }
-                    results["success"] = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                results["success"] = false;
-                results["error"] = string.Join(" <- ", Chain(ex));
-                results["errorType"] = ex.GetType().FullName;
-            }
-            finally
-            {
-                try { lsType.GetMethod("Dispose").Invoke(lockStep, null); } catch { }
-            }
-        }
-        catch (Exception ex)
-        {
-            results["success"] = false;
-            results["error"] = string.Join(" <- ", Chain(ex));
-            results["errorType"] = ex.GetType().FullName;
-        }
-        string json = Newtonsoft.Json.JsonConvert.SerializeObject(results, Newtonsoft.Json.Formatting.Indented);
-        File.WriteAllText(@"{{RESULT_PATH}}", json);
-    }
-}
-"""
-    body = body.replace("%EXECID%", uuid.uuid4().hex[:8])
-    body = body.replace("%NAME%", cs_escape(space_name))
-
-    return _execute_script(body)
+            else results["note"] = "already exists";
+            results["space_id"] = PropText(space, "ObjectIdentifier");
+            results["success"] = true;
+""", space_name, project_path)
 
 
-def insert_3d_macro(space_name: str, macro_path: str, variant: int = 0) -> dict:
-    """
-    Insert a 3D window macro into an installation space, headless.
-
-    Uses Insert3D.WindowMacro(fileName, variant, parentSpace, identityMatrix,
-    MoveKind=0, NumerationMode=0) via runtime reflection. The parent space is
-    located by VisibleName inside the current project; nothing is shown.
+def insert_3d_macro(space_name: str, macro_path: str, variant: int = 0, project_path: str = None) -> dict:
+    """Insert a 3D window macro in one unambiguous space in the specified or pinned project.
 
     Args:
-        space_name: VisibleName of the target installation space.
+        project_path: Absolute .elk path, required unless live_set_target_project is pinned.
+        space_name: Full or visible name of the installation space.
         macro_path: Absolute path to the .ema window macro.
-        variant: Macro variant to insert (default 0).
-
-    Returns:
-        dict with spaceFound, placedVia and pluralCount.
+        variant: Zero-based macro variant.
     """
-    if not space_name:
-        return {"success": False, "error": "space_name is required"}
-    if not macro_path:
-        return {"success": False, "error": "macro_path is required"}
-
-    body = r"""
-using System;
-using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Collections.Generic;
-using Eplan.EplApi.ApplicationFramework;
-using Eplan.EplApi.Base;
-using Eplan.EplApi.Scripting;
-
-public class InsertMacro_%EXECID%
-{
-    // Resolve an EPLAN type from the assemblies already loaded in the process.
-    //
-    // NOT Assembly.Load("Eplan.EplApi.DataModelu"): on 2027 that name belongs to
-    // the mixed-mode NATIVE twin and throws BadImageFormatException (0x8007000B,
-    // "attempt to load a program with an incorrect format"), which killed every
-    // tool in this module on its first statement. The managed object model was
-    // renamed between releases:
-    //
-    //     EPLAN 2025 (.NET Framework)  Eplan.EplApi.DataModelu  / ...HEServicesu
-    //     EPLAN 2027 (.NET 8/coreclr)  Eplan.EplApi.DataModelNetu / ...HEServicesNetu
-    //
-    // EPLAN already has the managed assembly loaded either way, so scanning the
-    // loaded set is both version-proof and cheaper than a load. Same approach as
-    // live.py's FindType, which is where this was proven first.
-    private static Assembly[] _asms;
-    private static Type FindType(string fullName)
-    {
-        if (_asms == null) _asms = AppDomain.CurrentDomain.GetAssemblies();
-        foreach (Assembly a in _asms)
-        {
-            try { Type t = a.GetType(fullName); if (t != null) return t; } catch { }
-        }
-        // Not loaded yet: try the managed names, newest scheme first. The
-        // un-suffixed names are deliberately absent - loading them throws.
-        foreach (string c in new string[] {
-            "Eplan.EplApi.DataModelNetu", "Eplan.EplApi.HEServicesNetu" })
-        {
-            try
+    if type(variant) is not int or not 0 <= variant <= 2147483647 or not macro_path:
+        return {"success": False, "error": "Expected macro_path and a nonnegative integer variant."}
+    try:
+        literal = _text(macro_path)
+    except ValueError as exc:
+        return {"success": False, "error": str(exc)}
+    return _space_script("InsertMacro", """
+            if (space == null) throw new Exception("Space not found: " + wanted);
+            results["spaceFound"] = true;
+            results["space_id"] = PropText(space, "ObjectIdentifier");
+            Type t = FindType("Eplan.EplApi.HEServices.Insert3D");
+            MethodInfo window = RequireMethod(t, "WindowMacro",
+                new string[] {"String","Int32","Placement3D","Matrix3D","MoveKind","NumerationMode"}, false);
+            ParameterInfo[] ps = window.GetParameters();
+            object[] args = new object[] { %s, %d, space, Activator.CreateInstance(ps[3].ParameterType),
+                Enum.ToObject(ps[4].ParameterType, 0), Enum.ToObject(ps[5].ParameterType, 0) };
+            IEnumerable added = (IEnumerable)Call(window, Activator.CreateInstance(t), args);
+            List<string> ids = new List<string>();
+            if (added != null) foreach (object item in added)
             {
-                Assembly a = Assembly.Load(c);
-                if (a == null) continue;
-                Type t = a.GetType(fullName);
-                if (t != null) { _asms = AppDomain.CurrentDomain.GetAssemblies(); return t; }
+                string id = PropText(item, "ObjectIdentifier");
+                if (!String.IsNullOrEmpty(id)) ids.Add(id);
             }
-            catch { }
-        }
-        throw new Exception("Could not resolve type " + fullName +
-            " in any loaded EPLAN assembly. On 2027 the managed object model is " +
-            "Eplan.EplApi.DataModelNetu, not Eplan.EplApi.DataModelu.");
-    }
-
-    private static List<string> Chain(Exception ex)
-    {
-        var c = new List<string>();
-        Exception cur = ex;
-        while (cur != null) { c.Add(cur.GetType().Name + ": " + cur.Message); cur = cur.InnerException; }
-        return c;
-    }
-
-    [Start]
-    public void Run()
-    {
-        var results = new Dictionary<string, object>();
-        try
-        {
-            var lsType = FindType("Eplan.EplApi.DataModel.LockingStep");
-            object lockStep = Activator.CreateInstance(lsType);
-            try
-            {
-                var ssType = FindType("Eplan.EplApi.HEServices.SelectionSet");
-                object ss = Activator.CreateInstance(ssType);
-                object project = ssType.GetMethod("GetCurrentProject", new Type[] { typeof(bool) })
-                    .Invoke(ss, new object[] { false });
-                if (project == null) { results["success"] = false; results["error"] = "no project"; return; }
-                results["project"] = (string)project.GetType().GetProperty("ProjectFullName").GetValue(project, null);
-
-                Type isType = FindType("Eplan.EplApi.DataModel.E3D.InstallationSpace");
-                object space = null;
-                var rawSpaces = project.GetType().GetProperty("InstallationSpaces").GetValue(project, null);
-                foreach (var s in (System.Collections.IEnumerable)rawSpaces)
-                {
-                    if ((string)s.GetType().GetProperty("VisibleName").GetValue(s, null) == "%SPACE%")
-                    { space = s; break; }
-                }
-                if (space == null) { results["success"] = false; results["error"] = "space not found: %SPACE%"; return; }
-                results["spaceFound"] = true;
-
-                Type insertType = FindType("Eplan.EplApi.HEServices.Insert3D");
-                object insert = Activator.CreateInstance(insertType);
-                var candidates = insertType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(m => m.Name == "WindowMacro" && m.GetParameters().Length == 6)
-                    .ToList();
-                if (candidates.Count == 0) { results["success"] = false; results["error"] = "no 6-param WindowMacro"; return; }
-
-                MethodInfo wanted = null;
-                foreach (var m in candidates)
-                {
-                    var p0 = m.GetParameters()[0];
-                    if (p0.ParameterType == typeof(string)) { wanted = m; break; }
-                }
-                if (wanted == null) { results["success"] = false; results["error"] = "no fileName overload"; return; }
-
-                var ps = wanted.GetParameters();
-                var args = new object[ps.Length];
-                args[0] = "%MACRO%";
-                foreach (var p in ps)
-                {
-                    if (p.Name == "oParent") { args[p.Position] = space; }
-                    else if (p.Name == "oMatrix")
-                    {
-                        args[p.Position] = Activator.CreateInstance(p.ParameterType);
-                    }
-                    else if (p.Name == "nMoveCondition" || p.Name == "nNumerationMode")
-                    {
-                        args[p.Position] = Enum.ToObject(p.ParameterType, 0);
-                    }
-                    else if (p.Name == "strFileName") { args[p.Position] = "%MACRO%"; }
-                    else if (p.Name == "nVariant") { args[p.Position] = %VARIANT%; }
-                    else if (p.Name == "dRotationAngle" || p.Name == "dX" || p.Name == "dY" || p.Name == "dZ")
-                    {
-                        if (args[p.Position] == null) args[p.Position] = 0.0;
-                    }
-                }
-
-                results["withArgs"] = string.Join(", ", ps.Select(p => p.Name + ":" + p.ParameterType.Name));
-                try
-                {
-                    object placed = wanted.Invoke(insert, args);
-                    results["success"] = true;
-                    results["placedVia"] = "Insert3D.WindowMacro(fileName,...)";
-                    if (placed is System.Collections.IEnumerable)
-                    {
-                        int n = 0;
-                        foreach (var o in (System.Collections.IEnumerable)placed) n++;
-                        results["pluralCount"] = n;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    results["success"] = false;
-                    results["insertError"] = string.Join(" <- ", Chain(ex));
-                }
-            }
-            finally
-            {
-                try { lsType.GetMethod("Dispose").Invoke(lockStep, null); } catch { }
-            }
-        }
-        catch (Exception ex)
-        {
-            results["success"] = false;
-            results["error"] = string.Join(" <- ", Chain(ex));
-            results["errorType"] = ex.GetType().FullName;
-        }
-        string json = Newtonsoft.Json.JsonConvert.SerializeObject(results, Newtonsoft.Json.Formatting.Indented);
-        File.WriteAllText(@"{{RESULT_PATH}}", json);
-    }
-}
-"""
-    body = body.replace("%EXECID%", uuid.uuid4().hex[:8])
-    body = body.replace("%SPACE%", cs_escape(space_name))
-    body = body.replace("%MACRO%", cs_escape(macro_path))
-    body = body.replace("%VARIANT%", str(int(variant)))
-
-    return _execute_script(body)
+            if (ids.Count == 0) throw new Exception("No inserted placements reported. Inspect before retry.");
+            results["placedVia"] = "Insert3D.WindowMacro(fileName,...)";
+            results["pluralCount"] = ids.Count;
+            results["ids"] = ids;
+            results["success"] = true;
+""" % (literal, variant), space_name, project_path)
 
 
 def insert_model_view(

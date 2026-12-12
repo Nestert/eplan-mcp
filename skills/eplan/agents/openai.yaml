@@ -1,0 +1,4 @@
+interface:
+  display_name: "EPLAN · Схемы и ОУ"
+  short_description: "Проектирование Э3 через функции, ОУ и выводы"
+  default_prompt: "Используй $eplan, чтобы спроектировать цепь в EPLAN и проверить ОУ, выводы и связи."

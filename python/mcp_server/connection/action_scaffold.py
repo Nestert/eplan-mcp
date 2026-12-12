@@ -493,6 +493,8 @@ public class QuietExecute_{exec_id}
             "message": message,
             "action": action,
         }
+        if error_type in ("McpScriptNoResult", "McpScriptBadResult"):
+            result.update(outcome="unknown", retry_safe=False)
         preserved = self._preserve_failed_script(script_path)
         if preserved:
             result["failedScriptPath"] = preserved
@@ -501,6 +503,7 @@ public class QuietExecute_{exec_id}
 
     def _run_generated_script(self, action, script_path, result_path, started) -> dict:
         """Execute a generated [Start] script, await the result file, clean up."""
+        exec_result = {}
         try:
             logger.info(f"Wrapping action via script: {action} (script={os.path.basename(script_path)})")
             # Execute only - deliberately NOT RegisterScript first. The wrapper
@@ -518,6 +521,9 @@ public class QuietExecute_{exec_id}
             if str(exec_result.get("errorType", "")).startswith("Eplan"):
                 # A typed EPLAN failure (dialog, timeout, busy, dead) is not a
                 # plumbing fault; pass it through so its next_step survives.
+                if exec_result.get("timed_out"):
+                    exec_result.update(pendingScript=script_path, pendingResult=result_path,
+                                       outcome="unknown", retry_safe=False)
                 exec_result["action"] = action
                 self._log_action(action, exec_result, started)
                 return exec_result
@@ -543,16 +549,9 @@ public class QuietExecute_{exec_id}
                     return self._script_failure(
                         action, script_path, started,
                         "McpScriptNoResult",
-                        "The action did NOT run: the generated wrapper script "
-                        "produced no result file within %gs. This is NOT a "
-                        "timeout on a slow action - EPLAN's ExecuteScript is "
-                        "synchronous here, so a slow action would still have "
-                        "written its result before returning. The usual cause "
-                        "is that the generated C# failed to compile, which "
-                        "affects every wrapped action equally rather than just "
-                        "this one. The script has been preserved at "
-                        "failedScriptPath; check eplan_get_system_messages for "
-                        "a compiler error." % timeout,
+                        "No result within %gs. The wrapper might have failed to compile or "
+                        "to report an applied change. Check eplan_get_system_messages and "
+                        "verify project state before retrying." % timeout,
                         "Timeout waiting for scripted action execution result",
                     )
                 time.sleep(0.1)
@@ -596,13 +595,13 @@ public class QuietExecute_{exec_id}
 
         finally:
             try:
-                if os.path.exists(script_path):
+                if not exec_result.get("timed_out") and os.path.exists(script_path):
                     # No UnregisterScript - nothing was registered (see above).
                     os.remove(script_path)
             except Exception:
                 pass
             try:
-                if os.path.exists(result_path):
+                if not exec_result.get("timed_out") and os.path.exists(result_path):
                     os.remove(result_path)
             except Exception:
                 pass

@@ -32,9 +32,11 @@ for p in (MCP, os.path.join(MCP, "api")):
 
 from api.actions import e3d, scripted  # noqa: E402
 
-E3D_SOURCE = io.open(
-    os.path.join(MCP, "api", "actions", "e3d.py"), encoding="utf-8"
-).read()
+# Inspect the actual generated scripts, including the shared live scaffold.
+from unittest.mock import patch
+
+with patch.object(e3d, "_execute_script", side_effect=lambda src: src), patch.object(e3d, "_path", return_value="C:/Lab.elk"):
+    E3D_SOURCE = e3d.create_installation_space("A") + e3d.insert_3d_macro("A", "C:/test.ema")
 
 # The dangerous CALL, not the name in prose: the helper's comment and its error
 # message both mention the forbidden assembly deliberately.

@@ -179,7 +179,9 @@ def test_generated_script_passes_the_typed_error_through(mgr, tmp_path):
     assert result["action"] == "realAction /A:1"
 
 
-def test_execute_script_passes_the_typed_error_through(mgr, monkeypatch):
+def test_execute_script_passes_the_typed_error_through(mgr, monkeypatch, tmp_path):
+    monkeypatch.setattr(scripted, "SCRIPT_DIR", str(tmp_path))
+    monkeypatch.setattr(scripted, "RESULTS_DIR", str(tmp_path))
     monkeypatch.setattr(scripted, "_get_connected_manager", lambda: (mgr, None))
     result = scripted._execute_script("// stub {{RESULT_PATH}}", timeout=0.1)
     assert result["errorType"] == "EplanActionTimeout"

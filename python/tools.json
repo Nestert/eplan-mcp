@@ -497,7 +497,8 @@
       "facts": {
         "changesProject": true,
         "runsCode": false,
-        "changesEplan": false
+        "changesEplan": false,
+        "projectArgument": "project_path"
       }
     },
     {
@@ -1617,7 +1618,8 @@
       "facts": {
         "changesProject": true,
         "runsCode": false,
-        "changesEplan": false
+        "changesEplan": false,
+        "projectArgument": "project_path"
       }
     },
     {
@@ -1759,6 +1761,186 @@
         "changesProject": false,
         "runsCode": false,
         "changesEplan": false
+      }
+    },
+    {
+      "name": "eplan_live_3d_add_segment",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": true,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_connect_ports",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": true,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_import_step",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": true,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_move",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": true,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_network",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_place_part",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": true,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_placements",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_route_wires",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": true,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_routes",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_save_macro",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_spaces",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_3d_views",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
       }
     },
     {
@@ -1959,6 +2141,20 @@
         "runsCode": false,
         "changesEplan": false,
         "projectArgument": "project"
+      }
+    },
+    {
+      "name": "eplan_live_open_projects",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false
       }
     },
     {
@@ -2468,6 +2664,36 @@
       }
     },
     {
+      "name": "eplan_live_wire_audit",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_live_wire_mark",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": true,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
       "name": "eplan_load_api_module",
       "annotations": {
         "readOnlyHint": false,
@@ -2582,6 +2808,20 @@
       }
     },
     {
+      "name": "eplan_parts_db_card",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false
+      }
+    },
+    {
       "name": "eplan_parts_db_count",
       "annotations": {
         "readOnlyHint": true,
@@ -2663,6 +2903,20 @@
         "changesProject": false,
         "runsCode": false,
         "changesEplan": false
+      }
+    },
+    {
+      "name": "eplan_parts_db_save",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": true
       }
     },
     {

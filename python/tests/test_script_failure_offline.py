@@ -70,9 +70,10 @@ def test_no_result_file_is_named_and_not_called_a_timeout(manager, script, tmp_p
     assert result["success"] is False
     assert result["errorType"] == "McpScriptNoResult"
     assert result["executor"] == "none"
-    assert "did NOT run" in result["error"]
+    assert "did NOT run" not in result["error"]
+    assert result["retry_safe"] is False and result["outcome"] == "unknown"
     # The distinction that stops the wrong retry.
-    assert "NOT a timeout on a slow action" in result["error"]
+    assert "verify" in result["error"]
     # Legacy field kept so an existing caller matching on it still works.
     assert result["message"] == "Timeout waiting for scripted action execution result"
 
@@ -98,9 +99,7 @@ def test_unparseable_result_is_distinguished_from_no_result(manager, script, tmp
     """
     These two must not share an errorType.
 
-    No result file means the action certainly did not run. A result file that
-    never parsed means the script reached its write, so a side effect may
-    already have been applied - the opposite advice for the caller.
+    Both outcomes need verification. Bad JSON additionally proves a file appeared.
     """
     bad = tmp_path / "result.json"
     bad.write_text("{not json", encoding="utf-8")

@@ -44,7 +44,7 @@ RESULT_FIELDS = (
     ("success", "always", "Whether EPLAN reported the action as succeeding. NOT proof of effect: several actions return true having done nothing, and at least one returned false after a completed overwrite."),
     ("action", "on failures raised by this server", "The action string as sent."),
     ("parameters", "when the action returned any", "Values read back out of the ActionCallingContext."),
-    ("executor", "always on the scripted path", 'Which executor ran it: "action" (ActionManager.FindAction + Action.Execute), "cli-fallback" (the action name did not resolve), "cli-legacy" (EPLAN_MCP_LEGACY_CLI=1), or "none" (it never ran).'),
+    ("executor", "always on the scripted path", 'Which executor ran it: "action" (ActionManager.FindAction + Action.Execute), "cli-fallback" (the action name did not resolve), "cli-legacy" (EPLAN_MCP_LEGACY_CLI=1), or "none" (executor unconfirmed).'),
 
     # --- diagnostics
     ("error", "when a cause is known", "Human-readable cause. Sourced either from the thrown exception chain or from ActionCallingContext.GetException()."),
@@ -63,6 +63,12 @@ RESULT_FIELDS = (
 
     # --- typed EPLAN failures (EplanBlockedByDialog / EplanActionTimeout / EplanBusy / EplanNotRunning)
     ("next_step", "on typed failures", "One concrete tool call or instruction that moves the caller forward."),
+    ("sent", "on cross-session busy", "False if refused before dispatch."),
+    ("pid", "on cross-session busy", "The busy local EPLAN process."),
+    ("outcome", "on an unconfirmed execution", "Unknown until the state is read back."),
+    ("retry_safe", "on an unconfirmed execution", "False means verify before retrying."),
+    ("pendingScript", "on a script still in flight", "Path to the generated script."),
+    ("pendingResult", "when a late result is possible", "Expected receipt path."),
     ("timed_out", "on EplanBlockedByDialog and EplanActionTimeout", "True: the call was abandoned while EPLAN was still running it, so its result is lost."),
     ("dialogs", "only when a blocking window was seen", "The blocking windows, as listed by eplan_list_dialogs."),
     ("in_flight_action", "on EplanBusy and a timed-out ping while an action is stuck", "The earlier call EPLAN is still busy with."),

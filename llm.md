@@ -39,7 +39,7 @@ Use one of these whenever you are unsure of an exact action name or parameter â€
 
 ## 2. The local `eplan` action server
 
-It exposes **282 tools** (full tool-by-tool reference: [covaga.dev/docs/tools](https://covaga.dev/docs/tools/project-and-workspace-management/)):
+It exposes **299 tools** (full tool-by-tool reference: [covaga.dev/docs/tools](https://covaga.dev/docs/tools/project-and-workspace-management/)):
 
 - **7 script-host tools** (`eplan_script_hello`, `eplan_script_run`,
   `eplan_script_status`, `eplan_script_cancel`, `eplan_script_list`,
@@ -353,6 +353,15 @@ All of these exist as `eplan_*` tools:
 - **Data exchange:** connections/functions/pages export for external editing,
   data-configuration import/export, potential/pipeline definitions, subprojects,
   master data operations.
+- **Schematic and 3D verification** â€” check eplan_live_open_projects and pin the absolute .elk with eplan_live_set_target_project.
+  Use eplan_live_3d_spaces, eplan_live_3d_placements, eplan_live_3d_routes,
+  eplan_live_3d_views and eplan_live_wire_audit. Preview eplan_live_3d_move and
+  eplan_live_wire_mark before applying.
+  Use eplan_parts_db_card and eplan_parts_db_save for variant-specific catalogue changes.
+  Use eplan_live_3d_import_step, eplan_live_3d_save_macro and eplan_live_3d_place_part for Pro Panel parts.
+  Use eplan_live_3d_network, eplan_live_3d_add_segment, eplan_live_3d_connect_ports and
+  eplan_live_3d_route_wires for selected connections. Preview first and pass preview_token on apply.
+  See [local instructions](AGENTS.md).
 - **Cabinet / 3D:** cabinet weight, segment filling, topology, pre-planning data,
   segment templates.
 - **Production:** NC data, production wiring.

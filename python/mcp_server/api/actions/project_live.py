@@ -162,3 +162,30 @@ def live_create_project(project_path: str, template_path: str,
         target.set_target(project_path)
         r["target"] = project_path
     return r
+
+
+def live_open_projects() -> dict:
+    """List open .elk paths, GUI focus and server target independently. Открытые проекты и активное окно.
+    Works with no current selection or a stale pin. Never changes focus or the target.
+    """
+    body = """
+            List<string> paths = new List<string>();
+            Type pmType = FindType("Eplan.EplApi.DataModel.ProjectManager");
+            using (IDisposable pm = (IDisposable)Activator.CreateInstance(pmType))
+            {
+                foreach (object p in (System.Collections.IEnumerable)RequireReadable(pmType, "OpenProjects").GetValue(pm,null))
+                {
+                    if (p != null) paths.Add(PropText(p,"ProjectLinkFilePath"));
+                }
+            }
+            results["projects"] = paths;
+            results["count"] = paths.Count;
+            try { results["focused_project"] = PropText(ResolveProject(""),"ProjectLinkFilePath"); }
+            catch (Exception ex) { results["focused_project"] = null; results["focus_note"] = Flatten(ex); }
+            results["success"] = true;
+"""
+    src = live._script("OpenProjects_" + uuid.uuid4().hex[:8], body, require_project=False)
+    res = _execute_script(src, timeout=15)
+    if not res.get("success"):
+        return res
+    return dict(res["results"], target_project=target.get() or None)

@@ -56,7 +56,7 @@ class LogMixin:
                 "success": result.get("success"),
             }
             for key in LOGGED_RESULT_KEYS:
-                if result.get(key):
+                if result.get(key) or result.get(key) is False:
                     entry[key] = result[key]
             with open(os.path.join(log_dir, "actions.jsonl"), "a", encoding="utf-8") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")

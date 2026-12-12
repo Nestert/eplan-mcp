@@ -367,6 +367,8 @@ def _execute_script(script_content: str, timeout: float = 30.0, label: str = Non
         "{{RESULT_PATH}}", result_path.replace("\\", "\\\\")
     )
 
+    exec_result = {}
+    keep_result = False
     try:
         # Write script
         with open(script_path, "w", encoding="utf-8") as f:
@@ -388,12 +390,18 @@ def _execute_script(script_content: str, timeout: float = 30.0, label: str = Non
         # Dropping Register + the matching Unregister also removes two
         # remote-API round-trips per script: measured on 2027, the median
         # execute_custom_script call goes 0.39s -> 0.22s.
+        deadline = time.monotonic() + timeout
         exec_result = manager.execute_action(
             f'ExecuteScript /ScriptFile:"{script_path}"', timeout=timeout, label=label
         )
         if exec_result.get("errorType") in TYPED_FAILURES:
             # Blocked by a dialog, timed out, busy or EPLAN gone: the script may
             # have started, so say exactly that instead of "failed to execute".
+            if exec_result.get("timed_out"):
+                # ExecuteAction is still running. Removing its input now can
+                # prevent it from starting, or erase evidence of a late write.
+                return dict(exec_result, pendingScript=script_path, pendingResult=result_path,
+                            outcome="unknown", retry_safe=False)
             return dict(exec_result)
         if not exec_result.get("success"):
             return {
@@ -402,9 +410,8 @@ def _execute_script(script_content: str, timeout: float = 30.0, label: str = Non
             }
 
         # Wait for results file
-        start_time = time.time()
         while not os.path.exists(result_path):
-            if time.time() - start_time > timeout:
+            if time.monotonic() >= deadline:
                 # Same blind spot as eplan_connection._run_generated_script:
                 # a bare message here reads to a caller exactly like a slow
                 # script that eventually worked, so the natural response is to
@@ -427,20 +434,14 @@ def _execute_script(script_content: str, timeout: float = 30.0, label: str = Non
                 result = {
                     "success": False,
                     "errorType": "McpScriptNoResult",
-                    "error": (
-                        "The script did NOT run: no result file appeared "
-                        "within %gs. EPLAN's ExecuteScript is synchronous "
-                        "here, so a merely slow script would still have "
-                        "written its result before returning - this usually "
-                        "means the C# failed to compile."
-                        % timeout
-                    ),
+                    "error": ("No result file appeared within %gs. Verify project state "
+                              "before any retry." % timeout),
                     # Kept verbatim while the cause is still unconfirmed, so
                     # anything matching on this string keeps working.
                     "message": "Timeout waiting for script results",
                 }
 
-                if compile_errors:
+                if any(re.search(r"\bCS\d{4}\b", line) for line in compile_errors):
                     summary = summarise_compile_errors(compile_errors)
                     # Once the compiler is confirmed as the cause, `message`
                     # stops saying "timeout". It is the first thing a reader
@@ -454,11 +455,9 @@ def _execute_script(script_content: str, timeout: float = 30.0, label: str = Non
                     )
                     result["compile_errors"] = compile_errors
                 else:
-                    result["error"] += (
-                        " EPLAN logged no compile error for this script, so it"
-                        " did compile, and either is still running or died"
-                        " without writing its result."
-                    )
+                    result["error"] += " Found no compile error for this script. Changes may have been applied."
+                    keep_result = True
+                    result.update(outcome="unknown", retry_safe=False, pendingResult=result_path)
 
                 if preserved:
                     result["failedScriptPath"] = preserved
@@ -476,7 +475,10 @@ def _execute_script(script_content: str, timeout: float = 30.0, label: str = Non
                 break
             except (json.JSONDecodeError, ValueError):
                 if attempt == 9:
-                    raise
+                    keep_result = True
+                    return {"success": False, "errorType": "McpScriptBadResult",
+                            "outcome": "unknown", "retry_safe": False, "pendingResult": result_path,
+                            "error": "Invalid JSON. Check the model before retrying."}
 
         # A script that CAUGHT its own exception still writes a result file, so
         # "the file exists" is not the same as "the operation worked". Returning
@@ -502,9 +504,9 @@ def _execute_script(script_content: str, timeout: float = 30.0, label: str = Non
     finally:
         # Cleanup - no UnregisterScript, since nothing was registered (see above).
         try:
-            if os.path.exists(script_path):
+            if not exec_result.get("timed_out") and os.path.exists(script_path):
                 os.remove(script_path)
-            if os.path.exists(result_path):
+            if not exec_result.get("timed_out") and not keep_result and os.path.exists(result_path):
                 os.remove(result_path)
         except OSError:
             pass
@@ -782,7 +784,7 @@ public class PartsCount_{uuid.uuid4().hex[:6]}
 
 def parts_db_get_part(part_number: str) -> dict:
     """
-    Get detailed information about a specific part.
+    Get detailed information for variant 1. Use parts_db_card for a specific variant.
 
     Args:
         part_number: The part number to look up. Matched EXACTLY against
@@ -844,7 +846,7 @@ public class PartsGet_{uuid.uuid4().hex[:6]}
             var mdParts = new MDPartsManagement();
             using (var db = mdParts.OpenDatabase())
             {{
-                var part = db.Parts.FirstOrDefault(p => p.PartNr == "{part_number_cs}");
+                var part = db.GetPart("{part_number_cs}", "1");
 
                 if (part != null)
                 {{
@@ -1006,7 +1008,7 @@ public class PartsGet_{uuid.uuid4().hex[:6]}
 
 def parts_db_create(part_number: str, properties: dict = None) -> dict:
     """
-    Create a new part in the parts database and optionally set properties.
+    Create variant 1 immediately in the selected database. Prefer parts_db_save for preview and explicit variant.
 
     Uses MDPartsDatabase.AddPart (verified in the P8 docs; throws if the
     part already exists — this function reports that as an error instead of
@@ -1055,7 +1057,7 @@ public class PartsCreate_{uuid.uuid4().hex[:6]}
             var mdParts = new MDPartsManagement();
             using (var db = mdParts.OpenDatabase())
             {{
-                var existing = db.Parts.FirstOrDefault(p => p.PartNr == "{part_number_cs}");
+                var existing = db.GetPart("{part_number_cs}", "1");
                 if (existing != null)
                 {{
                     results["success"] = false;
@@ -1063,33 +1065,45 @@ public class PartsCreate_{uuid.uuid4().hex[:6]}
                 }}
                 else
                 {{
-                    var part = db.AddPart("{part_number_cs}");
-                    for (int i = 0; i < propNames.Length; i++)
+                    using (var tx = db.CreateTransaction())
                     {{
                         try
                         {{
-                            string why = WriteProp(part.Properties, propNames[i], propValues[i]);
-                            if (why == null)
+                            var part = db.AddPart("{part_number_cs}");
+                            for (int i = 0; i < propNames.Length; i++)
                             {{
-                                setProps.Add(propNames[i]);
+                                try
+                                {{
+                                    string why = WriteProp(part.Properties, propNames[i], propValues[i]);
+                                    if (why == null)
+                                    {{
+                                        setProps.Add(propNames[i]);
+                                    }}
+                                    else
+                                    {{
+                                        failedProps.Add(propNames[i] + ": " + why);
+                                    }}
+                                }}
+                                catch (Exception ep)
+                                {{
+                                    // Say WHY, like the read path does. A bare name in
+                                    // propertiesFailed is how every property silently
+                                    // failing still looked like a partial success.
+                                    failedProps.Add(propNames[i] + ": " + ep.Message);
+                                }}
                             }}
-                            else
+                            if (failedProps.Count > 0)
                             {{
-                                failedProps.Add(propNames[i] + ": " + why);
+                                results["propertiesFailed"] = failedProps;
+                                throw new Exception(String.Join(", ", failedProps.ToArray()));
                             }}
+                            tx.Commit();
                         }}
-                        catch (Exception ep)
-                        {{
-                            // Say WHY, like the read path does. A bare name in
-                            // propertiesFailed is how every property silently
-                            // failing still looked like a partial success.
-                            failedProps.Add(propNames[i] + ": " + ep.Message);
-                        }}
+                        catch {{ tx.Rollback(); throw; }}
                     }}
                     results["success"] = true;
                     results["created"] = "{part_number_cs}";
                     results["propertiesSet"] = setProps;
-                    if (failedProps.Count > 0) results["propertiesFailed"] = failedProps;
                 }}
             }}
         }}
@@ -1109,7 +1123,7 @@ public class PartsCreate_{uuid.uuid4().hex[:6]}
 
 def parts_db_update(part_number: str, property_name: str, property_value: str) -> dict:
     """
-    Update a property on a part in the database.
+    Immediately update one property on variant 1 in the selected database. Prefer parts_db_save for preview.
 
     Args:
         part_number: The part number to update
@@ -1143,7 +1157,7 @@ public class PartsUpdate_{uuid.uuid4().hex[:6]}
             var mdParts = new MDPartsManagement();
             using (var db = mdParts.OpenDatabase())
             {{
-                var part = db.Parts.FirstOrDefault(p => p.PartNr == "{part_number_cs}");
+                var part = db.GetPart("{part_number_cs}", "1");
 
                 if (part != null)
                 {{
