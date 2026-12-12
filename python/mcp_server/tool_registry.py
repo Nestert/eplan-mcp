@@ -459,7 +459,8 @@ class ToolRegistry:
                     "error": "Argument validation failed: %s" % (e,)}
 
         try:
-            result = func(**arguments)
+            from protection import dispatch
+            result = dispatch(resolved, func, (), arguments)
         except Exception as e:  # mirrors server.py's tool wrapper
             return {"success": False, "tool": resolved, "error": str(e)}
 

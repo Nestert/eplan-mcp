@@ -186,6 +186,12 @@ class ShapingMixin:
         if not raw and not ctx_raw:
             return result
 
+        from protection import integrity, observe
+        if any(integrity(m.get("text")) for m in raw + ctx_raw if isinstance(m, dict)):
+            result.update(success=False, errorType="ProjectIntegrity",
+                          error="EPLAN database integrity diagnostic. Stop writes and inspect a copy.")
+            observe(result)
+
         # Merge the per-call context collection with the bookmark slice,
         # de-duplicating on text. The bookmark slice goes first so its
         # chronology survives; anything only the context knew about is

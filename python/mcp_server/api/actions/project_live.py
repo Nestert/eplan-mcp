@@ -143,20 +143,12 @@ def live_create_project(project_path: str, template_path: str,
             results["template"] = "''' + cs_escape(template_path) + '''";
             results["success"] = true;
 '''
-    # The script scaffold resolves the target project first and refuses to
-    # run when that project is not open; creating a project needs no
-    # project at all, so the target is cleared for the call and restored
-    # (or moved to the new project) afterwards.
-    previous = target.get()
-    target.set_target("")
-    try:
-        r = _execute_script(
-            live._script("LiveCreateProject_" + uuid.uuid4().hex[:6], body,
-                         extra_helpers=schematic._HELPERS_SCHEMATIC),
-            timeout=timeout_seconds,
-        )
-    finally:
-        target.set_target(previous)
+    # Creation needs no current project. Keep the previous pin until success.
+    r = _execute_script(
+        live._script("LiveCreateProject_" + uuid.uuid4().hex[:6], body,
+                     extra_helpers=schematic._HELPERS_SCHEMATIC, require_project=False),
+        timeout=timeout_seconds,
+    )
     res = r.get("results") if isinstance(r.get("results"), dict) else r
     if isinstance(res, dict) and res.get("success") and set_target:
         target.set_target(project_path)

@@ -286,8 +286,8 @@ def test_busy_with_a_dialog_names_the_click(mgr, monkeypatch):
 def test_busy_past_the_timeout_offers_a_way_out(mgr):
     mgr._inflight, mgr._inflight_since = "slowAction", time.monotonic() - 10
     busy = mgr.execute_action("nextAction")
-    assert "eplan_app_restart(force=True)" in busy["next_step"]
-    assert "confirming with the user" in busy["next_step"]
+    assert "force=True" not in busy["next_step"]
+    assert "pending" in busy["next_step"]
 
 
 def test_tasklist_failure_does_not_read_as_not_running(mgr, monkeypatch):

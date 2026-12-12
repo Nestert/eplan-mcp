@@ -697,7 +697,8 @@ def test_create_project_clears_target_for_the_call(tmp_path, monkeypatch):
     monkeypatch.setattr(project_live, "_execute_script", fake)
     target.set_target(r"D:\old.elk")
     r = project_live.live_create_project(str(tmp_path / "new" / "P.elk"), str(tpl))
-    assert seen["target_during"] == ""
+    assert 'object project = ResolveProject(' not in seen["script"]
+    assert seen["target_during"] == r"D:\old.elk"
     assert "CreateProject" in seen["script"] and _string_literals_balanced(seen["script"])
     assert target.get().lower().endswith("p.elk")
     target.set_target("")

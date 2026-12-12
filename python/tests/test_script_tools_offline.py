@@ -186,7 +186,12 @@ def test_public_write_tools_default_to_dry_run_and_require_their_scope(monkeypat
             assert tool.annotations.readOnlyHint is True, name
 
 
-def test_public_write_tool_sends_dry_run_unless_told_otherwise(monkeypatch):
+def test_public_write_tool_sends_dry_run_unless_told_otherwise(monkeypatch, tmp_path):
+    from api.actions import fixtures, target
+    (tmp_path / "scratch.elk").touch()
+    (tmp_path / "scratch.edb").mkdir()
+    monkeypatch.setattr(fixtures, "SCRATCH_ROOT", str(tmp_path))
+    monkeypatch.setattr(target, "_target", str(tmp_path / "scratch.elk"))
     app, _ = _public_tools(monkeypatch)
     seen = []
     monkeypatch.setattr(scripthost, "script_run", lambda **kw: seen.append(kw) or {"ok": True})

@@ -154,16 +154,8 @@ class RunnerMixin:
         """next_step for a call still in flight with no dialog on screen."""
         if not self._inflight:
             return "Wait a few seconds, then retry: another call to EPLAN is finishing."
-        age = time.monotonic() - self._inflight_since
-        limit = action_timeout_s()
-        if age >= limit:
-            return (f"EPLAN has been stuck on '{self._inflight}' for {age:.0f}s with no "
-                    "dialog found. After confirming with the user, call "
-                    "eplan_app_restart(force=True); eplan_connect alone does not unstick EPLAN.")
-        return (f"EPLAN is still running '{self._inflight}': wait, then retry. If "
-                "eplan_list_dialogs shows nothing and it is still stuck after "
-                f"{limit:g}s, ask the user before calling "
-                "eplan_app_restart(force=True).")
+        return ("EPLAN is still executing an earlier action. Inspect dialogs, the pending result "
+                "and protection_status. Do not force a restart or resend the write.")
 
     def _busy_failure(self, action: str) -> dict:
         """EplanBusy: another call still holds EPLAN, so this one was not sent."""
@@ -186,8 +178,11 @@ class RunnerMixin:
         if not self._exec_lock.acquire(timeout=DIALOG_CHECK_S):
             return self._busy_failure(action), 0.0
         try:
-            return (self._bounded_execute_locked(action, label or action, timeout),
-                    self._not_responding_s)
+            result = self._bounded_execute_locked(action, label or action, timeout)
+            if result:
+                from protection import observe
+                observe(result)
+            return result, self._not_responding_s
         finally:
             self._exec_lock.release()
 
@@ -325,11 +320,9 @@ class RunnerMixin:
                 f"EPLAN did not finish the action within {limit:g}s and no "
                 "blocking dialog is open; it may still be running."
                 + _STATE_WORDS.get(st, ""),
-                "Call eplan_ping until it answers, then verify state. If this action "
-                "legitimately takes longer, set EPLAN_MCP_ACTION_TIMEOUT (seconds; "
-                "read per call). If EPLAN never answers and "
-                "eplan_list_dialogs shows nothing, ask the user before calling "
-                "eplan_app_restart(force=True).",
+                "Call eplan_ping and eplan_list_dialogs. Check pending results and "
+                "protection_status, then reconcile the project. Do not force a restart or retry a write. "
+                "For future long operations adjust EPLAN_MCP_ACTION_TIMEOUT.",
                 timed_out=True, eplan_state=st, in_flight_action=self._inflight)
         # Checked even when the call returned cleanly: measured on EPLAN 2027,
         # ExecuteAction returns without raising when EPLAN is killed under it.

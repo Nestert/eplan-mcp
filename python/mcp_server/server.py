@@ -145,14 +145,15 @@ def _threaded(f):
     return threaded_tool
 
 
-def _json_wrapper(f):
+def _json_wrapper(f, tool_name=None):
     """Wrap an action function so the MCP tool returns formatted JSON, on a
     worker thread (see _threaded)."""
 
     @functools.wraps(f)
     def mcp_tool_wrapper(*args, **kwargs):
         try:
-            res = f(*args, **kwargs)
+            from protection import dispatch
+            res = dispatch(tool_name, f, args, kwargs) if tool_name else f(*args, **kwargs)
             return json.dumps(res, indent=2, ensure_ascii=False)
         except Exception as e:
             return json.dumps({"success": False, "error": str(e)}, indent=2)
@@ -247,8 +248,7 @@ def eplan_connect(host: str = None, port: str = None, version: str = None) -> st
             switching requires restarting the MCP server.
 
     Reconnecting does not unstick an EPLAN still busy with an earlier call
-    (EplanBusy): it only drops this server's marker for that call. Use
-    eplan_app_restart(force=True), after asking the user, for a stuck EPLAN.
+    (EplanBusy). Check dialogs and pending results. Never force a restart.
     """
     # Allow "10.10.10.2:49152" passed as either host or port.
     if host and ":" in host and port is None:
@@ -455,7 +455,7 @@ def register_actions(actions_module, prefix="eplan_", app=None, registry=None, m
                          published=published)
 
         if published and app is not None:
-            _publish(app, tool_name, _json_wrapper(func), source=func, table=table)
+            _publish(app, tool_name, _json_wrapper(func, tool_name), source=func, table=table)
 
 
 # ============================================================================

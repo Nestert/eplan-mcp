@@ -219,9 +219,7 @@ def app_shutdown(force: bool = False, wait_seconds: int = 60,
     but exit_verified and success are False and force cannot terminate anything.
 
     Args:
-        force: If True and StopEplan() fails or the process lingers past
-            wait_seconds, terminate only the identified connected local process as a last resort.
-            Default False - never kills.
+        force: Keep False. The MCP protection layer refuses forced termination.
         wait_seconds: How long to wait for the process to exit (default 60,
             capped at 900).
         stop_timeout_seconds: How long to give StopEplan() itself before
@@ -338,8 +336,7 @@ def app_restart(reopen_project: bool = True, headless: bool = False,
         version: EPLAN major version to relaunch. Omit to keep the current one.
         variant: EPLAN variant, default "Electric P8".
         wait_seconds: Poll budget for the remoting server after relaunch.
-        force: Passed to app_shutdown - kill the process if StopEplan
-            does not bring it down.
+        force: Keep False. The MCP protection layer refuses forced termination.
     """
     from .project import get_current_project, open_project, close_project, _is_typed_failure
 

@@ -97,6 +97,7 @@ def install_profile(home):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server-only", action="store_true", help="Install dependencies without touching Codex")
+    parser.add_argument("--schedule", action="store_true", help="Install per-user Windows protection task")
     args = parser.parse_args()
     if os.name != "nt" or sys.maxsize <= 2**32:
         raise SystemExit("Use Windows and 64-bit Python 3.12.")
@@ -119,6 +120,8 @@ def main():
         if not check_registration(home):
             raise SystemExit("Registration not confirmed. Check 'codex mcp get eplan'.")
         print(f"Codex profile updated: {home}. Start a new session.")
+    if args.schedule:
+        subprocess.run([str(PYTHON), str(ROOT/"python/tools/protect_open_projects.py"), "--install"], check=True)
     print(f"Server: {PYTHON} {SERVER}")
 
 

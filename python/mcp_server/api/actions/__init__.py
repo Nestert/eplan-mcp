@@ -543,7 +543,12 @@ from ._base import (
 )
 
 
+from protection import (protection_status, protection_begin, protection_end,
+                        protection_backup, protection_acknowledge)
+
 __all__ = [
+    'protection_status', 'protection_begin', 'protection_end',
+    'protection_backup', 'protection_acknowledge',
     'live_3d_spaces',
     'live_3d_placements',
     'live_3d_views',

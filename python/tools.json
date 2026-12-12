@@ -3221,6 +3221,81 @@
       }
     },
     {
+      "name": "eplan_protection_acknowledge",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_protection_backup",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_protection_begin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_protection_end",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
+      "name": "eplan_protection_status",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false,
+        "projectArgument": "project_path"
+      }
+    },
+    {
       "name": "eplan_redraw_ged",
       "annotations": {
         "readOnlyHint": true,
