@@ -337,6 +337,7 @@ TOOL_FLAGS = {
     "eplan_profile_learn":                         "",
     "eplan_profile_list":                          "read",
     "eplan_profile_suggest":                       "read",
+    "eplan_help_lookup": "read",
     "eplan_protection_status": "read",
     "eplan_protection_begin": "idempotent",
     "eplan_protection_end": "idempotent",

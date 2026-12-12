@@ -546,7 +546,10 @@ from ._base import (
 from protection import (protection_status, protection_begin, protection_end,
                         protection_backup, protection_acknowledge)
 
+from .help_reference import help_lookup
+
 __all__ = [
+    'help_lookup',
     'protection_status', 'protection_begin', 'protection_end',
     'protection_backup', 'protection_acknowledge',
     'live_3d_spaces',

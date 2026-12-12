@@ -1370,6 +1370,20 @@
       }
     },
     {
+      "name": "eplan_help_lookup",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "facts": {
+        "changesProject": false,
+        "runsCode": false,
+        "changesEplan": false
+      }
+    },
+    {
       "name": "eplan_import_3d",
       "annotations": {
         "readOnlyHint": false,
